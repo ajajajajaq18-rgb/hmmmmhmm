@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ENHYPEN Photocard Archive</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  background:#000;
+  color:#fff;
+  font-family:-apple-system, BlinkMacSystemFont;
+}
+
+/* ===== HEADER ===== */
+header{
+  text-align:center;
+  padding:20px;
+  font-weight:800;
+  font-size:28px;          /* ENHYPEN 크게 */
+  letter-spacing:1.5px;
+  border-bottom:1px solid #222;
+}
+
+/* ===== TOP UI ===== */
+.tabs,.menu,.controls,.search{padding:12px}
+
+.tabs button,
+.menu button{
+  padding:8px 16px;
+  border-radius:22px;
+  border:1px solid #333;
+  background:#000;
+  color:#aaa;
+  font-size:14px;          /* 항목/멤버 글자 키움 */
+}
+
+.tabs button.active,
+.menu button.active{
+  background:#fff;
+  color:#000;
+}
+
+.controls button{
+  padding:8px 14px;
+  border-radius:18px;
+  border:1px solid #333;
+  background:#000;
+  color:#fff;
+}
+
+/* ===== SEARCH ===== */
+.search input{
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  border:1px solid #333;
+  background:#000;
+  color:#fff;
+  font-size:14px;
+}
+
+/* ===== ALBUM ===== */
+.album{padding:12px}
+
+.album-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+.album-header h3{
+  margin:0;
+  font-size:16px;
+}
+
+.album-header span{
+  font-size:12px;
+  color:#aaa;
+}
+
+/* ===== GRID / CARD ===== */
+.grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  margin-top:8px;
+}
+
+.card-img{
+  aspect-ratio:2/3;
+  border-radius:8px;
+  overflow:hidden;
+}
+
+.card-img img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+.card.owned img{
+  filter:blur(2px) brightness(.6);
+}
+
+.card p{
+  font-size:11px;
+  text-align:center;
+  color:#aaa;
+  margin:4px 0;
+}
+
+.tag{
+  font-size:10px;
+  background:#333;
+  padding:2px 6px;
+  border-radius:6px;
+  margin-left:4px;
+}
+
+/* ===== EDIT MODE ===== */
+.editor{
+  display:none;
+  border-top:1px solid #222;
+  padding:12px;
+}
+
+.edit .editor{display:block}
+
+.editor input,
+.editor select{
+  width:100%;
+  padding:10px;
+  margin-bottom:8px;
+  border-radius:10px;
+  border:1px solid #333;
+  background:#000;
+  color:#fff;
+  font-size:14px;
+}
+
+.editor button{
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  background:#fff;
+  color:#000;
+  border:none;
+  font-weight:600;
+}
+
+.card-edit{display:none}
+.edit .card-edit{display:block}
+
+.delete{
+  display:none;
+  color:#f55;
+  font-size:12px;
+  text-align:center;
+}
+.edit .delete{display:block}
+
+/* ===== SECTIONS ===== */
+.section-title{
+  font-size:14px;
+  color:#aaa;
+  margin-top:12px;
+}
+
+.stat{
+  padding:12px;
+  font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<header>ENHYPEN</header>
+
+<div class="tabs" id="tabs"></div>
+<div class="controls"><button onclick="toggleEdit()">수정하기</button></div>
+<div class="menu" id="menu"></div>
+<div class="search"><input id="search" placeholder="검색"></div>
+<div id="content"></div>
+
+<div class="editor">
+  <input id="albumName" placeholder="앨범 / 활동명">
+  <button onclick="addAlbum()">앨범 추가</button>
+  <hr>
+
+  <select id="albumSelect"></select>
+  <select id="memberSelect">
+    <option>정원</option><option>희승</option><option>제이</option>
+    <option>제이크</option><option>성훈</option><option>선우</option>
+    <option>니키</option><option>유닛/단체</option>
+  </select>
+
+  <select id="memoSelect">
+    <option>앨범</option><option>특전</option>
+    <option>럭드</option><option>팬싸</option>
+  </select>
+
+  <input type="file" id="imageInput">
+  <button onclick="addCard()">포카 추가</button>
+
+  <hr>
+  <button onclick="backup()">백업</button>
+  <input type="file" onchange="restore(event)">
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("poca")) || [];
+let edit=false, page="포카", member="전체";
+
+const pages=["포카","보유","구입","양도","교환","통계"];
+const members=["전체","정원","희승","제이","제이크","성훈","선우","니키","유닛/단체"];
+
+/* ===== TABS ===== */
+const tabs=document.getElementById("tabs");
+pages.forEach(p=>{
+  const b=document.createElement("button");
+  b.innerText=p;
+  if(p===page) b.classList.add("active");
+  b.onclick=()=>{
+    document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    page=p;
+    render();
+  }
+  tabs.appendChild(b);
+});
+
+/* ===== MEMBER MENU ===== */
+const menu=document.getElementById("menu");
+members.forEach(m=>{
+  const b=document.createElement("button");
+  b.innerText=m;
+  if(m==="전체") b.classList.add("active");
+  b.onclick=()=>{
+    document.querySelectorAll(".menu button").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    member=m;
+    render();
+  }
+  menu.appendChild(b);
+});
+
+function toggleEdit(){
+  edit=!edit;
+  document.body.classList.toggle("edit",edit);
+  updateSelect();
+}
+
+function addAlbum(){
+  if(!albumName.value) return;
+  data.push({name:albumName.value, cards:[]});
+  albumName.value="";
+  save(); updateSelect(); render();
+}
+
+function addCard(){
+  const f=imageInput.files[0];
+  if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{
+    data[albumSelect.value].cards.push({
+      img:e.target.result,
+      member:memberSelect.value,
+      memo:memoSelect.value,
+      owned:false,
+      status:"",
+      step:"",
+      statusMemo:"",
+      ownedMemo:""
+    });
+    save(); render();
+  }
+  r.readAsDataURL(f);
+}
+
+function updateSelect(){
+  albumSelect.innerHTML="";
+  data.forEach((a,i)=>{
+    const o=document.createElement("option");
+    o.value=i; o.innerText=a.name;
+    albumSelect.appendChild(o);
+  });
+}
+
+function save(){localStorage.setItem("poca",JSON.stringify(data));}
+
+function backup(){
+  const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="poca-backup.json";
+  a.click();
+}
+
+function restore(e){
+  const f=e.target.files[0];
+  if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    data=JSON.parse(ev.target.result);
+    save(); render();
+  }
+  r.readAsText(f);
+}
+
+function validForPage(c){
+  if(page==="보유") return c.owned;
+  if(page==="포카"){
+    if((c.status==="양도"||c.status==="교환") && c.step==="완료") return false;
+    return true;
+  }
+  if(c.status!==page) return false;
+  return true;
+}
+
+function render(){
+  content.innerHTML="";
+  if(page==="통계"){ renderStats(); return; }
+
+  data.forEach((a,ai)=>{
+    const cards=a.cards.filter(c=>{
+      if(member!=="전체" && c.member!==member) return false;
+      return validForPage(c);
+    });
+    if(!cards.length) return;
+
+    const box=document.createElement("div");
+    box.className="album";
+    box.innerHTML=`<div class="album-header"><h3>${a.name}</h3><span>${cards.length}</span></div>`;
+    box.appendChild(makeGrid(cards,ai));
+    content.appendChild(box);
+  });
+}
+
+function makeGrid(cards,ai){
+  const g=document.createElement("div");
+  g.className="grid";
+  cards.forEach(c=>{
+    const ci=data[ai].cards.indexOf(c);
+    const d=document.createElement("div");
+    d.className="card"+(c.owned?" owned":"");
+    d.innerHTML=`
+      <div class="card-img"><img src="${c.img}"></div>
+      <p>${c.memo}${c.status?`<span class="tag">${c.status}</span>`:""}</p>
+      ${page==="보유" && c.ownedMemo?`<p>${c.ownedMemo}</p>`:""}
+
+      <div class="card-edit">
+        ${page==="보유"?`
+        <input placeholder="보유 메모" value="${c.ownedMemo}"
+        onchange="setOwnedMemo(${ai},${ci},this.value)">`:""}
+        <div class="delete" onclick="deleteCard(${ai},${ci})">삭제</div>
+      </div>
+    `;
+    d.onclick=()=>{ if(!edit){ c.owned=!c.owned; save(); render(); } }
+    g.appendChild(d);
+  });
+  return g;
+}
+
+function setOwnedMemo(ai,ci,v){
+  data[ai].cards[ci].ownedMemo=v;
+  save();
+}
+
+function deleteCard(ai,ci){
+  if(confirm("삭제할까?")){
+    data[ai].cards.splice(ci,1);
+    save(); render();
+  }
+}
+
+function renderStats(){
+  const s=document.createElement("div");
+  s.className="stat";
+  const count=data.reduce((n,a)=>n+a.cards.filter(c=>c.owned).length,0);
+  s.innerHTML=`보유 카드 수: ${count}장`;
+  content.appendChild(s);
+}
+
+render();
+</script>
+
+</body>
+</html>
